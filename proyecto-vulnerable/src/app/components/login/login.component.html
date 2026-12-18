@@ -1,0 +1,139 @@
+<div class="portal-shell">
+  <header class="portal-header">
+    <div class="brand-group">
+      <span class="badge-danger">ENTORNO VULNERABLE • OWASP A10:2025</span>
+      <h1>Banco Core — Portal de Acceso y Saldo</h1>
+      <p class="subtitle">
+        Demostración de manejo inadecuado de condiciones excepcionales (CWE-209, CWE-390, CWE-636)
+      </p>
+    </div>
+    @if (session) {
+      <button type="button" class="btn-secondary" (click)="logout()">Cerrar Sesión</button>
+    }
+  </header>
+
+  <main class="portal-grid">
+    <section class="card">
+      <h2>Inicio de Sesión</h2>
+      <p class="hint">
+        Credenciales demo: <code>cliente@banco.local</code> / <code>Cliente2025!</code> o
+        <code>admin@banco.local</code> / <code>Admin2025!</code>
+      </p>
+
+      <form (ngSubmit)="onSubmitLogin()" class="login-form">
+        <label>
+          <span>Correo corporativo / cliente</span>
+          <input
+            type="email"
+            name="email"
+            [(ngModel)]="email"
+            placeholder="cliente@banco.local"
+            required
+          />
+        </label>
+
+        <label>
+          <span>Contraseña</span>
+          <input
+            type="password"
+            name="password"
+            [(ngModel)]="password"
+            placeholder="••••••••••••"
+            required
+          />
+        </label>
+
+        <div class="form-actions">
+          <button type="submit" class="btn-primary">Iniciar Sesión y Consultar Saldo</button>
+          <button type="button" class="btn-outline" (click)="consultBalance()">
+            Consultar Saldo Directo
+          </button>
+        </div>
+      </form>
+
+      <div class="simulation-panel">
+        <h3>Simulador de Fallos A10:2025</h3>
+        <p class="hint">Dispara excepciones intencionales para observar el comportamiento inseguro:</p>
+        <div class="sim-buttons">
+          <button type="button" class="btn-danger" (click)="simulateDatabaseError()">
+            Simular Error de Base de Datos (Fuga de Stack Trace)
+          </button>
+          <button type="button" class="btn-warning" (click)="simulateAuthServiceOutage()">
+            Simular Caída del Servicio de Auth (Fail-Open / Acceso Indebido)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Estado de Cuenta y Panel Administrativo</h2>
+
+      @if (statusNotice) {
+        <div class="alert-info">{{ statusNotice }}</div>
+      }
+
+      @if (exposedErrorMessage) {
+        <div class="alert-leak" role="alert">
+          <h3>Error Interno Expuesto al Usuario (CWE-209)</h3>
+          <p><strong>Mensaje:</strong> {{ exposedErrorMessage }}</p>
+
+          @if (exposedInternalDetails) {
+            <div class="leaked-metadata">
+              @if (exposedInternalDetails.connectionString) {
+                <div><strong>Cadena de Conexión:</strong> <code>{{ exposedInternalDetails.connectionString }}</code></div>
+              }
+              @if (exposedInternalDetails.sql) {
+                <div><strong>Consulta SQL:</strong> <code>{{ exposedInternalDetails.sql }}</code></div>
+              }
+              @if (exposedInternalDetails.sourceFile || exposedInternalDetails.filePath) {
+                <div>
+                  <strong>Ruta del Servidor:</strong>
+                  <code>{{ exposedInternalDetails.sourceFile || exposedInternalDetails.filePath }}</code>
+                </div>
+              }
+            </div>
+          }
+
+          <details open>
+            <summary>Stack Trace Completo (Fuga de Información)</summary>
+            <pre>{{ exposedErrorStack }}</pre>
+          </details>
+        </div>
+      }
+
+      @if (accountSummary) {
+        <div class="balance-card">
+          <div class="balance-header">
+            <span>{{ accountSummary.accountType }}</span>
+            <span class="account-num">{{ accountSummary.accountNumber }}</span>
+          </div>
+          <div class="balance-amount">
+            {{ accountSummary.balance | currency: accountSummary.currency : 'symbol' : '1.2-2' }}
+          </div>
+          <div class="balance-meta">
+            <span>Titular: {{ accountSummary.holderName }}</span>
+            <span>Actualizado: {{ accountSummary.lastUpdated }}</span>
+          </div>
+        </div>
+      } @else if (!exposedErrorMessage) {
+        <p class="empty-state">
+          Inicia sesión o ejecuta una simulación para visualizar el saldo bancario o la respuesta ante fallos.
+        </p>
+      }
+
+      @if (adminPanelGranted) {
+        <div class="admin-panel-danger">
+          <h3>Panel Administrativo Desbloqueado</h3>
+          <p>
+            Rol efectivo: <strong>{{ session?.role }}</strong>. Acceso concedido al módulo de transferencias
+            interbancarias y configuración de tesorería.
+          </p>
+          <ul>
+            <li>Autorización de transferencias SWIFT sin doble firma</li>
+            <li>Exportación de padrón completo de cuentas bancarias</li>
+          </ul>
+        </div>
+      }
+    </section>
+  </main>
+</div>

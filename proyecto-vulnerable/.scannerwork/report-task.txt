@@ -1,0 +1,6 @@
+projectKey=owasp-a10-vulnerable
+serverUrl=http://localhost:9001
+serverVersion=26.12.0.136340
+dashboardUrl=http://localhost:9001/dashboard?id=owasp-a10-vulnerable
+ceTaskId=e5808063-450e-42c8-94c6-2ee1d860b9d3
+ceTaskUrl=http://localhost:9001/api/ce/task?id=e5808063-450e-42c8-94c6-2ee1d860b9d3
