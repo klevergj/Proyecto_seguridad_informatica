@@ -36,8 +36,9 @@ export class LoginComponent {
       this.adminPanelGranted = this.authService.validateAccess(this.session.token);
       this.statusNotice = `Sesión iniciada correctamente como ${this.session.user}.`;
     } catch (error: any) {
-      // VULNERABILIDAD CWE-209: Registro y exposición directa de stack trace, mensaje y detalles internos
-      console.log(error);
+      // VULNERABILIDAD CWE-209: Registro en consola y exposición directa en el DOM de message, stack y detalles internos
+      console.log(error.message);
+      console.error(error.stack);
       this.exposedErrorMessage = error.message;
       this.exposedErrorStack = error.stack || 'Sin stack trace disponible';
       this.exposedInternalDetails = {
@@ -55,10 +56,11 @@ export class LoginComponent {
     try {
       this.authService.simulateDatabaseCrash(this.email);
     } catch (error: any) {
-      // VULNERABILIDAD CWE-209 + any: Renderiza stack trace completo y metadatos internos al usuario final
-      console.log(error);
+      // VULNERABILIDAD CWE-209 + any: Imprime message/stack sin sanitización y los expone en el DOM
+      console.log(error.message);
+      console.error(error.stack);
       this.exposedErrorMessage = error.message;
-      this.exposedErrorStack = error.stack;
+      this.exposedErrorStack = error.stack || String(error);
       this.exposedInternalDetails = {
         driver: error.driver,
         connectionString: error.connectionString,
@@ -72,9 +74,10 @@ export class LoginComponent {
     this.resetAlerts();
 
     try {
-      // VULNERABILIDAD CWE-390: El fallo al verificar sesión corrupta se silencia en un catch vacío
+      // VULNERABILIDAD CWE-390: Excepciones de JSON.parse() y auditoría silenciadas en catch vacío
       this.authService.verifySessionIntegrity('{corrupted-json');
       this.authService.recordAuditEvent('CORRUPT_AUDIT_PAYLOAD');
+      JSON.parse('{corrupted-audit-context');
     } catch (e) {
     }
 
@@ -110,9 +113,10 @@ export class LoginComponent {
       this.accountSummary = this.authService.getBalanceForUser(targetEmail);
       this.statusNotice = 'Saldo bancario actualizado.';
     } catch (error: any) {
-      console.log(error);
+      console.log(error.message);
+      console.error(error.stack);
       this.exposedErrorMessage = error.message;
-      this.exposedErrorStack = error.stack;
+      this.exposedErrorStack = error.stack || String(error);
     }
   }
 

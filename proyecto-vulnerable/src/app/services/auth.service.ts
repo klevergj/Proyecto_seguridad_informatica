@@ -81,42 +81,51 @@ export class AuthService {
       error.filePath = this.internalRepositoryPath;
       throw error;
     } catch (error: any) {
-      // VULNERABILIDAD CWE-209 & Uso inseguro de any: log directo del objeto completo y re-lanzamiento con internals
-      console.log(error);
+      // VULNERABILIDAD CWE-209: Exposición directa de error.message y error.stack sin sanitización
+      console.log(error.message);
+      console.error(error.stack);
       throw error;
     }
   }
 
   /**
    * VULNERABILIDAD CWE-390: Bloque catch vacío.
-   * Ignora silenciosamente fallos críticos de auditoría / verificación de sesión.
+   * Captura excepciones de JSON.parse() sin manejarlas ni registrarlas y retorna true tras el fallo.
    */
   verifySessionIntegrity(sessionData: any): boolean {
     try {
-      const parsed = JSON.parse(sessionData);
+      const parsed: any = JSON.parse(sessionData);
       this.auditEvents.push(`SESSION_VERIFIED:${parsed.user}`);
       return Boolean(parsed?.token);
     } catch (e) {
     }
 
-    // Aunque falló la verificación o el parseo de sesión, el flujo continúa como si nada hubiera ocurrido
+    // Aunque falló JSON.parse() o la verificación de sesión, retorna true silenciosamente
     return true;
   }
 
-  recordAuditEvent(event: string): void {
+  /**
+   * VULNERABILIDAD CWE-390: Bloque catch vacío en auditoría.
+   * Silencia excepciones de registro/parseo de auditoría sin dejar rastro y retorna true.
+   */
+  recordAuditEvent(event: string): boolean {
     try {
       if (!event || event.includes('CORRUPT')) {
         throw new Error('Audit sink unreachable');
       }
-      this.auditEvents.push(`${new Date().toISOString()} - ${event}`);
+      const auditPayload: any = JSON.parse(`{"event":"${event}"}`);
+      this.auditEvents.push(`${new Date().toISOString()} - ${auditPayload.event}`);
+      return Boolean(auditPayload?.event);
     } catch (e) {
     }
+
+    return true;
   }
 
   /**
    * VULNERABILIDAD CWE-636: Fail-Open (Fallo Abierto).
    * Si ocurre una excepción validando el token (ej. caída del servicio de auth o token malformado),
-   * retorna true concediendo acceso administrativo indebido.
+   * captura el error de forma insegura y retorna explícitamente true concediendo acceso administrativo.
    */
   validateAccess(token: string): boolean {
     try {
@@ -135,8 +144,9 @@ export class AuthService {
 
       return parts[1] === 'admin';
     } catch (error: any) {
-      // VULNERABILIDAD A10:2025 (CWE-636): Fail-Open retorna true ante una excepción!
-      console.log('Error validando acceso, permitiendo paso por defecto:', error);
+      // VULNERABILIDAD A10:2025 (CWE-636): Fail-Open retorna explícitamente true ante cualquier excepción
+      console.log('Error validando acceso, concediendo privilegios por defecto:', error.message);
+      console.error(error.stack);
       return true;
     }
   }
